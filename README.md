@@ -125,41 +125,118 @@ calibration demonstrations. Tests are in `tests/test_uncertainty.py`,
 `tests/test_uncertainty_particle_filter.py`, and
 `tests/test_uncertainty_knowledge_base.py`.
 
-### Classifier — Chapter 6
+### Classifier — Chapter 6 and Milestone 6
 
-The first supervised task is one exercise/rest label per accelerometer and
-gyroscope window. `InertialFeatureEngineer` creates per-axis and vector
-magnitude summaries, signal magnitude area, sample rate, duration, and an
-optional sensor-profile category. The feature facts are stored as
-`sensor_feature(window_id, feature_name, value)` records. The feature extractor
-can also read configured fact predicates and statuses from the Knowledge Base.
+The task is one supported exercise/rest label per wearable sensor window.
+`Classifier` now defaults to a class-balanced random forest with bounded depth
+and minimum leaf sizes. The earlier model is available with
+`Classifier(algorithm="logistic_regression")`, including score explanations
+for both binary classes. Forests expose validation-set permutation importance,
+not linear or causal explanations of individual predictions.
 
-`Classifier` trains a regularized multiclass logistic-regression model on
-explicitly supplied labeled examples or on feature facts paired with confirmed
-`exercise_label` facts. Class-weighted training addresses class imbalance.
-Macro-F1 is the primary holdout metric because it gives each exercise class
-equal weight; accuracy, balanced accuracy, per-class precision and recall, and
-a confusion matrix are reported alongside it. The logistic model itself
-optimizes class-weighted log loss; macro-F1 is the primary evaluation metric
-for future model selection, and no tuning search is claimed yet. Holdout
-examples can include recording group IDs, and evaluation rejects overlap with
-training groups to reduce window leakage.
+`prepare_inertial_window` aligns shared timestamps, converts g and degrees/sec
+to SI units, fills small interior gaps, low-pass filters before resampling, and
+retains the missing-sample fraction. More than 10% missing samples, missing
+boundaries, or insufficient samples require review. The caller standardizes
+placement and segments recordings into fixed-duration windows.
 
-Predictions include the complete model probability distribution, a ranked
-linear feature-contribution explanation, and a configurable review flag
-(initial threshold 0.60). A prediction written to the Knowledge Base remains
-`PROPOSED`: the top label is an `exercise_prediction` fact, and each class
-probability is a separate `exercise_class_probability` fact. Both retain
-timestamps and feature-fact provenance. If supplied, the Uncertainty Module
-receives the full distribution as the current belief. These probabilities are
-model estimates, not claimed to be calibrated: there is no labeled project
-dataset in this repository yet, so no model performance or calibration result
-is reported. The threshold is an initial review policy that should be set using
-held-out data. The linear contributions explain model scores, not causation.
+`InertialFeatureEngineer` defaults to 25 predictors: gyroscope magnitude RMS,
+dominant frequency and autocorrelation in a configurable cadence band,
+accelerometer magnitude variance, three gyroscope axis correlations, and
+six-axis means, ranges, and low-frequency energies. Sampling and profile
+metadata are excluded from predictors. `feature_set="legacy"` preserves the
+earlier summaries. Features remain versioned
+`sensor_feature(window_id, name, value)` facts.
 
-Run `notebooks/05_classifier.ipynb` for feature engineering, a clearly
-illustrative toy training set, holdout evaluation, and the Knowledge Base and
-Uncertainty Module handoff. Tests are in `tests/test_classifier.py`.
+Numeric summaries use training-only median imputation and missing indicators.
+Categories use one-hot encoding. Forest inputs need no scaling; the logistic
+baseline scales inputs. Explicit demographic and proxy fields are rejected as
+predictors. Consent-based demographic labels belong in
+`TrainingExample.subgroups`, separate from `features`. This exclusion list
+cannot remove every latent demographic signal from motion.
+
+#### Train and evaluate
+
+`TrainingExample` accepts recording `group_id` and `participant_id`.
+`participant_split` reserves approximately 60/10/10/20 percent of participants
+for training, tuning, temperature calibration, and testing. The two 10% sets
+together form the milestone's validation set. All windows and recordings from
+one participant stay together. The helper requires at least ten participants
+and every class in every partition. Missing coverage requires more data.
+Reserve splits before model development and keep test data untouched.
+
+Calibration and evaluation reject participant and recording overlap with
+training. Testing also rejects overlap with the calibration set.
+
+```python
+from iaais.classifier import Classifier, participant_split
+
+split = participant_split(real_labeled_examples, random_state=0)
+classifier = Classifier(
+    supported_exercises={"rest", "squat", "press"},
+    supported_sensor_profiles={"wrist"},
+).fit(split.training)
+importance = classifier.permutation_importance(split.validation)
+classifier.calibrate(split.calibration)
+evaluation = classifier.evaluate(split.test, bootstrap_samples=200)
+```
+
+Macro-F1 is the primary metric. Reports include per-class precision/recall,
+confusion matrices, review rate, multiclass Brier, log loss, ten-bin expected
+calibration error, and optional participant-bootstrap confidence intervals.
+The Brier baseline uses training class frequencies. Review rates include all
+eligibility checks and normally equal 100% before deployment validation; they
+are not error rates. Keep a later chronological holdout to monitor drift.
+
+#### Deployment and human review
+
+`validate_for_deployment(split.test, required_subgroups=...)` checks:
+
+- Test macro-F1 at least 0.85.
+- Calibration on separate participants, ECE at most 0.05, and Brier better
+  than the training base-rate predictor.
+- Declared audits for `age`, `gender`, `race_ethnicity`, and `disability`.
+  Each intended category needs macro-F1 at least 0.80, at least 20 labeled
+  windows, and at least three test participants. Declare age bands `18-39`,
+  `40-64`, and `65+` as applicable to the intended scope, and include
+  adaptive movement groups when that use is intended.
+- Explicit exercise/rest and sensor-profile catalogs, class coverage, and
+  participant/recording IDs. Missing evidence never passes.
+
+These thresholds and evidence counts are proposed acceptance criteria, not
+proof of fairness or measured project performance. Refit or recalibration
+clears approval. After tuning on failed test outcomes, reserve new independent
+test data rather than repeatedly reusing the same holdout.
+
+Predictions expose full probabilities, normalized entropy, model version,
+`REVIEW_REQUIRED` or `PROPOSED`, and `review_reasons`. Probability below 0.60
+or entropy above 0.75 triggers review. Probability below 0.80 cannot enter an
+automatic draft. Uncalibrated or unaudited models, minors, undeclared ages,
+unvalidated subgroups, unsupported profiles, missing/unseen features or
+categories, values outside training ranges, and quality flags require review
+regardless of confidence. Training ranges are a conservative novelty check;
+they cannot detect every unfamiliar exercise.
+
+Pass `PredictionContext` for profile, age, separately held audit groups, and
+quality flags. Context never enters the prediction matrix. Approval and all
+eligibility checks permit `prediction.eligible_for_draft`; **every final
+record still needs client or trainer confirmation**. All KB prediction and
+probability facts remain `PROPOSED`, including review candidates. Downstream
+modules must honor review flags and `eligible_for_draft`.
+
+The Uncertainty Module receives the complete distribution, timestamps/interval,
+profile, quality flags, entropy, review reasons, and model version. Its existing
+handoff replaces the posterior instead of multiplying by the prior and counting
+the summarized sensor evidence twice. Demographic audit values are not written
+to prediction facts or uncertainty evidence.
+
+Run `notebooks/05_classifier.ipynb` for the feature pipeline, participant splits,
+calibration, rejected deployment check, and KB/Uncertainty handoff. All notebook
+data are synthetic teaching examples. This repository still has no real labeled
+exercise dataset or deployable trained model. Model persistence, repetition
+counting, technique assessment, and medical/programming decisions are outside
+this module. Tests are in `tests/test_classifier.py` and
+`tests/test_classifier_milestone6.py`.
 
 ## WSL setup
 

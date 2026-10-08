@@ -46,7 +46,7 @@ def test_inertial_feature_engineer_produces_checked_statistics():
     acceleration = np.array([[1, 0, 0], [-1, 0, 0], [1, 0, 0]], dtype=float)
     gyroscope = np.array([[0, 1, 0], [0, 2, 0], [0, 3, 0]], dtype=float)
 
-    features = InertialFeatureEngineer().transform(
+    features = InertialFeatureEngineer(feature_set="legacy").transform(
         acceleration,
         gyroscope,
         sample_rate_hz=10,
@@ -99,8 +99,12 @@ def test_feature_facts_round_trip_and_conflicts_are_visible():
 
 def test_custom_feature_spec_reads_only_the_selected_kb_predicate():
     kb = KnowledgeBase()
-    kb.assert_fact("window_stat", ("window-a", "energy", 0.4), status=FactStatus.CONFIRMED)
-    kb.assert_fact("window_stat", ("window-b", "energy", 0.9), status=FactStatus.CONFIRMED)
+    kb.assert_fact(
+        "window_stat", ("window-a", "energy", 0.4), status=FactStatus.CONFIRMED
+    )
+    kb.assert_fact(
+        "window_stat", ("window-b", "energy", 0.9), status=FactStatus.CONFIRMED
+    )
     extractor = KnowledgeBaseFeatureExtractor(
         [FeatureFactSpec("window_stat", name_argument_index=1, value_argument_index=2)]
     )
@@ -108,7 +112,7 @@ def test_custom_feature_spec_reads_only_the_selected_kb_predicate():
     assert extractor.extract(kb, "window-a").values == {"energy": 0.4}
 
 
-def test_classifier_returns_complete_distribution_and_explanations():
+def test_classifier_returns_complete_distribution_and_reviewable_forest_output():
     classifier = Classifier().fit(training_examples())
     prediction = classifier.predict(
         {"movement_energy": 0.95, "sensor_profile": "wrist"},
@@ -121,8 +125,12 @@ def test_classifier_returns_complete_distribution_and_explanations():
     assert prediction.confidence == pytest.approx(
         prediction.probabilities.probabilities[prediction.label]
     )
-    assert prediction.model_name == "exercise_logistic_regression"
-    assert prediction.feature_contributions
+    assert prediction.model_name == "exercise_random_forest"
+    assert (
+        prediction.feature_contributions == ()
+    )  # Global forest importance is not a local explanation.
+    assert prediction.review_required
+    assert "uncalibrated" in prediction.review_reasons
     assert classifier._estimator.class_weight == "balanced"
 
 
@@ -146,10 +154,16 @@ def test_prediction_is_proposed_in_kb_and_full_distribution_reaches_uncertainty(
 
     assert prediction.prediction_fact.status is FactStatus.PROPOSED
     assert prediction.prediction_fact.predicate == "exercise_prediction"
-    assert prediction.prediction_fact.provenance == tuple(f.fact_id for f in source_facts)
+    assert prediction.prediction_fact.provenance == tuple(
+        f.fact_id for f in source_facts
+    )
     assert prediction.prediction_fact.interval == (10.0, 11.0)
-    assert len(prediction.probability_facts) == len(prediction.probabilities.probabilities)
-    assert all(fact.status is FactStatus.PROPOSED for fact in prediction.probability_facts)
+    assert len(prediction.probability_facts) == len(
+        prediction.probabilities.probabilities
+    )
+    assert all(
+        fact.status is FactStatus.PROPOSED for fact in prediction.probability_facts
+    )
     assert {
         fact.arguments[2]: fact.arguments[3] for fact in prediction.probability_facts
     } == pytest.approx(dict(prediction.probabilities.probabilities))
@@ -217,5 +231,9 @@ def test_holdout_metrics_report_macro_f1_and_reject_recording_leakage():
 
     with pytest.raises(ValueError, match="share recording"):
         classifier.evaluate(
-            [TrainingExample({"movement_energy": 0.1}, "rest", group_id="rest-session-0")]
+            [
+                TrainingExample(
+                    {"movement_energy": 0.1}, "rest", group_id="rest-session-0"
+                )
+            ]
         )
