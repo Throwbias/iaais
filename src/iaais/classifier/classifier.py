@@ -7,7 +7,11 @@ from collections import Counter
 from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from ..pattern_recognizer import PatternResult
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
@@ -367,6 +371,7 @@ class Classifier:
         *,
         entity_id: Hashable | None = None,
         context: PredictionContext | None = None,
+        pattern_result: PatternResult | None = None,
     ) -> ClassifierPrediction:
         """Return the winning label, full class distribution, and explanation."""
 
@@ -450,7 +455,7 @@ class Classifier:
         if context.force_review:
             reasons.append("human_review_requested")
         contributions = self.explain(values, label=label)
-        return ClassifierPrediction(
+        prediction = ClassifierPrediction(
             entity_id=entity_id,
             prediction_id=uuid4().hex,
             label=label,
@@ -473,6 +478,11 @@ class Classifier:
                 else "Uncalibrated model estimates; human review is required."
             ),
         )
+        if pattern_result is not None:
+            from ..pattern_recognizer.integration import apply_pattern_review
+
+            prediction = apply_pattern_review(prediction, pattern_result, values)
+        return prediction
 
     def predict_from_knowledge_base(
         self,
@@ -483,11 +493,12 @@ class Classifier:
         observed_at: str | None = None,
         interval: tuple[float, float] | None = None,
         context: PredictionContext | None = None,
+        pattern_result: PatternResult | None = None,
     ) -> ClassifierPrediction:
         """Read an entity's features, predict, then write proposed result facts."""
 
         vector = self.feature_extractor.extract(knowledge_base, entity_id)
-        prediction = self.predict(vector, context=context)
+        prediction = self.predict(vector, context=context, pattern_result=pattern_result)
         # Confirmed corrections remain authoritative. A high-confidence model
         # output conflicting with them is review evidence, never an auto draft.
         if any(
@@ -860,6 +871,7 @@ class Classifier:
             "missing_sample_fraction": prediction.context.missing_sample_fraction,
             "human_confirmation_required": True,
             "eligible_for_draft": prediction.eligible_for_draft,
+            "pattern_recognition": dict(prediction.pattern_metadata),
         }
 
     def _record_prediction(
@@ -882,7 +894,8 @@ class Classifier:
             source=source,
             observed_at=timestamp,
             interval=interval,
-            provenance=prediction.feature_fact_ids,
+            provenance=prediction.feature_fact_ids
+            + tuple(prediction.pattern_metadata.get("fact_ids", ())),
             metadata={
                 "probabilities": distribution,
                 "review_required": prediction.review_required,

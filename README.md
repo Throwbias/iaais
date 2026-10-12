@@ -15,12 +15,13 @@ IAAIS is a CSC5350 course project exploring an intelligent adaptive AI system. T
 ## Current implementation status
 
 The repository began as an environment scaffold. The implemented course
-components currently reach Chapter 6: the Chapter 2 Search Engine in
+components currently reach Chapter 7: the Chapter 2 Search Engine in
 `src/iaais/search_engine/`, the Chapter 3 Knowledge Base in
 `src/iaais/knowledge_base/`, the Chapter 4 Planner in
 `src/iaais/planner/`, the Chapter 5 Uncertainty Module in
 `src/iaais/uncertainty/`, and the Chapter 6 Classifier in
-`src/iaais/classifier/`.
+`src/iaais/classifier/`, and the Chapter 7 Pattern Recognizer in
+`src/iaais/pattern_recognizer/`.
 
 The Search Engine exposes a uniform problem interface:
 
@@ -237,6 +238,169 @@ exercise dataset or deployable trained model. Model persistence, repetition
 counting, technique assessment, and medical/programming decisions are outside
 this module. Tests are in `tests/test_classifier.py` and
 `tests/test_classifier_milestone6.py`.
+
+### Pattern Recognizer — Chapter 7 and Milestone 7
+
+The primary task is unfamiliar-recording detection. `PatternRecognizer` fits
+an isolation forest on reviewed legitimate sensor windows, uses DBSCAN for
+exploratory clusters, and exposes a PCA view with loadings and explained
+variance. It learns no exercise labels and never assigns a health or technique
+meaning to an anomaly. Clusters describe recordings, not types of people.
+
+`PatternWindow` carries the existing engineered features, window/session and
+participant IDs, interval, feature version, and `PredictionContext`. Its
+`reviewed_normal` field is reviewer-established recording eligibility: True
+for reference data, False for a reviewed anomaly, and None for unreviewed
+data. It is not an exercise-class target and is not fed to the estimators.
+Demographic labels remain in context for auditing, outside the feature matrix.
+
+One baseline supports one sensor/placement profile and feature version. The
+default predictors use the five Milestone 6 feature families, with three
+axis correlations contributing seven numeric values. Fit uses training-only
+median/IQR scaling, removes overlapping reference windows, and caps reference
+contributions per participant and session. Reference data require reviewed
+eligibility, usable numeric features, adult context, supported profile, and at
+least two participants. More than 10% missing samples or other quality
+failures are review cases, never imputed into normality.
+
+```python
+from iaais.pattern_recognizer import PatternRecognizer
+
+# Each collection contains PatternWindow records from different participants.
+recognizer = PatternRecognizer(sensor_profile="wrist")
+recognizer.fit(reference_windows)
+recognizer.calibrate(validation_windows, target_false_flag_rate=0.05)
+audit = recognizer.evaluate(test_windows, required_subgroups=audit_categories)
+report = recognizer.validate_for_deployment(
+    test_windows, required_subgroups=audit_categories,
+)
+result = recognizer.recognize(new_window)
+```
+
+Calibration uses separate reviewed legitimate validation participants and
+sessions. The anomaly score is the negative of `score_samples`; higher values
+mean greater novelty, not a probability. A score strictly above the validation
+threshold is flagged. Uncalibrated or unaudited models still require review.
+Refitting or recalibrating changes version IDs and clears deployment approval.
+Known participant, session, and window overlap is rejected; evaluated test
+participants cannot later be reused for threshold calibration. Refit or
+recalibration requires fresh test participants, sessions, and windows.
+
+DBSCAN uses scaled Euclidean distances and can follow nonspherical connected
+regions without equal-covariance assumptions. Scaling cannot establish that
+the metric is meaningful, and one density threshold can fragment sparse
+legitimate groups. Inspect representative recordings, cluster stability, and
+noise rates before interpreting clusters. Inference does not refit DBSCAN:
+nearby reference core points must identify exactly one cluster, otherwise the
+assignment is `None`. An unassigned cluster alone does not veto a draft.
+Isolation forest can flag underrepresented legitimate movements and miss some
+unfamiliar ones; novelty detection is not proof of catalog membership.
+
+#### Flagging and demographic audits
+
+The audit reports detector flagging rates, false flags on independently
+reviewed legitimate windows, reviewed-anomaly detection, unscorable quality
+cases, participant counts, and mean flagging rates per participant. Quality
+cases are excluded from detector-rate denominators and reported separately.
+Audit comparisons cover both overall flags and legitimate false flags.
+Confidence intervals resample whole participants within groups. Missing
+demographic labels are counted, never inferred; ratios with a zero denominator
+are undefined. Equal overall rates can still hide disparate false-flag rates.
+
+`validate_for_deployment` requires declared `age`, `gender`, `race_ethnicity`,
+and `disability` categories, at least 20 legitimate test windows and three
+test participants per intended category, at most 5% false flags overall and
+per category, and at least ten reviewed anomalies with detection at least
+80%. For dimensions with multiple intended categories, the upper 95%
+participant-bootstrap bounds must fit a five-percentage-point gap and a 1.5
+maximum/minimum rate ratio. Undefined nonzero-disparity ratios, insufficient
+coverage, missing intervals, and unscorable test inputs block approval. A
+genuinely single-category intended scope cannot establish between-category
+fairness and permits no use outside that declared category.
+
+These are proposed engineering acceptance criteria, not measured project
+performance or a fairness guarantee. Repeat audits on human-reviewed matched
+activities within each supported profile and on later chronological recordings.
+After changing features or thresholds in response to a failed test, reserve a
+fresh independent holdout. Motion cadence and intensity can still act as
+demographic proxies despite excluding explicit demographic predictors.
+
+#### Classifier, Knowledge Base, and Planner integration
+
+`recognize_from_knowledge_base` reuses `sensor_feature(window, name, value)`
+facts. It records proposed `cluster_profile`, `pattern_membership`,
+`anomaly_observation`, and `pattern_review_reason` evidence with model,
+baseline, threshold, interval, profile, and feature provenance. Rules derive
+`review_required` facts. New observations supersede prior proposals with
+history-preserving retraction, which invalidates their derived review flags.
+Confirmed reviewer evidence is not overwritten. Cluster IDs are not Classifier
+features, and statistical clusters cannot expand the supported exercise catalog.
+
+Pass the result into `Classifier.predict(..., pattern_result=result)` or
+`Classifier.predict_from_knowledge_base(..., pattern_result=result)`. The
+window, context, and selected feature values must agree. Pattern review
+reasons veto automatic draft eligibility without changing the exercise label
+or full probability distribution. The KB prediction retains pattern fact IDs;
+the Uncertainty Module receives pattern metadata alongside the unchanged
+distribution, without multiplying in a dependent anomaly likelihood.
+
+`plan_pattern_review(planner, window_id)` prepares metadata inspection and a
+human review request while leaving the interval unresolved. It requests one
+reprocessing attempt only when confirmed `correctable_recording_issue(window)`
+and `raw_recording_available(window)` evidence exists. It never claims that
+reprocessing succeeded or executes a request. After the caller reports an
+outcome or the reviewer corrects evidence, record a fresh observation and use
+`previous_plan_id=...` to replan. Final workout confirmation stays with the
+client or trainer.
+
+Run `notebooks/06_pattern_recognizer.ipynb` for synthetic sensor features,
+clusters, a PCA plot, independent calibration, disparity assessment, and the
+Classifier → KB/Uncertainty → Planner review workflow. Its retained outputs
+come from a fresh process executing all pure Python cells in order; the
+verification container blocks native Jupyter kernel sockets. Use the
+`Python (IAAIS)` kernel locally. This repository still contains no real
+validated normality baseline or deployable exercise model.
+
+Tests are in `tests/test_pattern_recognizer.py`,
+`tests/test_pattern_audit.py`, and `tests/test_pattern_integration.py`.
+
+### MetaMotion raw recording importer
+
+`iaais.sensor_data.load_metamotion_zip` reads paired MetaBase accelerometer and
+gyroscope exports directly from a ZIP archive. Epoch milliseconds synchronize
+the streams; their elapsed-time origins and row counts need not agree. Each
+stream is filtered on its native grid before common resampling, with g and
+degrees/sec converted to m/s² and radians/sec. The default rate is the slower
+native rate; upsampling above that rate is rejected. More than 10% missing
+samples, long gaps, missing boundaries, and incompatible export headers require
+review. ZIP members are never extracted.
+
+```python
+from iaais.sensor_data import load_metamotion_zip
+from iaais.classifier import InertialFeatureEngineer
+
+archive = load_metamotion_zip("data/raw/MetaMotion.zip")
+recording = archive.recordings[0]  # Inspect archive.issues before using data.
+window = recording.prepare_window(start_s=0, duration_s=4)
+features = InertialFeatureEngineer().transform(
+    window.accelerometer, window.gyroscope,
+    sample_rate_hz=window.sample_rate_hz,
+)
+```
+
+The supplied archive contains 187 CSV files representing 82 recording groups:
+accelerometer exports at 12.5 Hz and gyroscope exports at 25 Hz. Twelve groups
+have conflicting alternate exports and are excluded pending review. The 70
+unambiguous pairs yield 304 usable nonoverlapping four-second feature windows;
+nine additional windows fail quality checks. These counts describe import
+inspection, not training or validation results. Filename exercise and
+participant prefixes remain unverified hints; placement, demographic context,
+recording eligibility, and exercise labels still require confirmation.
+
+Set `IAAIS_METAMOTION_ZIP` to the archive's local path, or place it under
+`data/raw/`, to run the real-data appendix in the Chapter 7 notebook. Raw
+recordings remain ignored by git. Importer tests use artificial exports in
+`tests/test_metamotion.py`.
 
 ## WSL setup
 

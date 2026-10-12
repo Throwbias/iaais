@@ -206,6 +206,8 @@ class ClassifierPrediction:
     deployment_validated: bool = False
     context: PredictionContext = field(default_factory=PredictionContext)
 
+    pattern_metadata: Mapping[str, object] = field(default_factory=dict)
+
     def __post_init__(self) -> None:
         object.__setattr__(
             self, "feature_contributions", tuple(self.feature_contributions)
@@ -213,6 +215,9 @@ class ClassifierPrediction:
         object.__setattr__(self, "feature_fact_ids", tuple(self.feature_fact_ids))
         object.__setattr__(self, "probability_facts", tuple(self.probability_facts))
         object.__setattr__(self, "review_reasons", tuple(self.review_reasons))
+        object.__setattr__(
+            self, "pattern_metadata", MappingProxyType(dict(self.pattern_metadata))
+        )
 
     @property
     def status(self) -> str:
