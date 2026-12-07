@@ -12,7 +12,15 @@ IAAIS is a CSC5350 course project exploring an intelligent adaptive AI system. T
 - Generative AI features for adaptive assistance
 - A Streamlit interface for demonstrations and user review
 
-## Current implementation status
+## CSC5350 capstone release
+
+The [v1.0 course demo](docs/capstone/README.md) brings the thirteen modules
+together in a local Streamlit workout review and diagnostics app. Its
+[System Card](docs/capstone/SYSTEM_CARD.md) documents the synthetic data, measured
+disparities, and operating limits. The module notes below describe the earlier
+implementation as it was developed.
+
+## Implementation notes by chapter
 
 The repository began as an environment scaffold. The implemented course
 components currently reach Chapter 7: the Chapter 2 Search Engine in
