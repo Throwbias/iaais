@@ -1,0 +1,29 @@
+[
+  {
+    "id": "I01",
+    "trigger": "Classify W01 and explain uncertainty",
+    "actual_before_fix": "Classifier card displayed; explain_uncertainty returned FAILED.",
+    "root_cause": "Adapter expected BeliefReport.distribution instead of BeliefReport.posterior.",
+    "fix": "Use posterior.probabilities and preserve a separate explicit fallback card.",
+    "regression": "Require the uncertainty evidence card in a compound request.",
+    "residual": "Schema changes in a future module can still require an adapter update."
+  },
+  {
+    "id": "I02",
+    "trigger": "Plan review for DEMO",
+    "actual_before_fix": "The A* call returned, but plan_review returned FAILED.",
+    "root_cause": "Adapter expected PlannerResult.search_result.path; the public result exposes actions.",
+    "fix": "Render the public ordered actions and handle non-success explicitly.",
+    "regression": "Verify the three-window review order and generated planning evidence.",
+    "residual": "Large or contradictory planning inputs are untested by the toy fixture."
+  },
+  {
+    "id": "I03",
+    "trigger": "Confirm W01 as squat, then correct W01 to Rest",
+    "actual_before_fix": "AttributeError: QueryResult has no attribute facts. After fixing the field, TypeError: KnowledgeBase.retract_fact() missing required keyword-only argument reason.",
+    "root_cause": "Correction used the wrong query-result collection and omitted the documented audit reason.",
+    "fix": "Use QueryResult.matches and pass a retraction reason before asserting the new label.",
+    "regression": "Check that the corrected label is active, original is retracted, and stale click is rejected.",
+    "residual": "The correction sequence is in-memory and is not a cross-worker database transaction."
+  }
+]

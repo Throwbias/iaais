@@ -29,6 +29,17 @@ class LanguageRouter:
         draft.update(intent=intent, confidence=scores[intent])
         if not calibrated or scores[intent] < .8 or scores[intent] - scores[ordered[1]] < .15:
             return dict(draft, status='CLARIFICATION_REQUIRED', reason='ambiguous_or_uncalibrated_intent')
+        return self._dispatch(intent, entities, draft)
+
+    def route_explicit(self, intent, entities, *, request_id):
+        """Dispatch a deterministic grammar match without claiming a model probability."""
+        if intent not in REQUIRED or not request_id:
+            raise ValueError('Expected a supported explicit intent and request ID')
+        draft = {'intent': intent, 'request_id': request_id,
+                 'entities': dict(entities), 'confidence': None}
+        return self._dispatch(intent, entities, draft)
+
+    def _dispatch(self, intent, entities, draft):
         missing = [f for f in REQUIRED[intent] if entities.get(f) is None]
         if missing: return dict(draft, status='CLARIFICATION_REQUIRED', missing_fields=missing)
         if intent == 'recognize_activity':

@@ -1,0 +1,560 @@
+{
+  "no_context": {
+    "answerable_correct": 1,
+    "answerable_supported_with_citation": 0,
+    "answer_source_in_top3": 0,
+    "unanswerable_answered": 10,
+    "rows": [
+      {
+        "question": "Which exercise can the system recognize in addition to back squat and rest?",
+        "expected_id": "G03",
+        "required_term": "bench press",
+        "retrieved_ids": [],
+        "output": "The system can recognize the following exercises:\n\n- 10-15 minutes of high-intensity interval training (HIIT) to",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What does an unusual sensor window signal?",
+        "expected_id": "G04",
+        "required_term": "review",
+        "retrieved_ids": [],
+        "output": "An unusual sensor window signal is a type of sensor that is sensitive to a specific frequency or range of frequencies, but not to the entire electromagnetic spectrum.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Who checks the recording before confirming a draft?",
+        "expected_id": "G02",
+        "required_term": "human",
+        "retrieved_ids": [],
+        "output": "The recording is checked before confirming a draft by a human reviewer or editor. This human reviewer or editor reviews the draft and provides feedback on grammar, style",
+        "abstained": false,
+        "correct_keyword": true,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What sort of demo examples are available in this installation?",
+        "expected_id": "G07",
+        "required_term": "synthetic",
+        "retrieved_ids": [],
+        "output": "This installation includes a variety of demo examples that demonstrate various aspects of the Java Virtual Machine (JVM) and its features. Some of the most popular",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Which kinds of data does Coach view expose for a decision? Name one.",
+        "expected_id": "G06",
+        "required_term": "evidence",
+        "retrieved_ids": [],
+        "output": "Coach views data that is exposed for a decision in the following categories:\n\n1. **Performance metrics**: Data that measures an individual's performance,",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "How many repetitions did W01 contain?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The answer is 1.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What training weight did the person use during W02?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The person used a standard-issue 10-pound weight for the W02.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What is the verified patient diagnosis for W03?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "Based on the patient's symptoms and medical history, the verified diagnosis for W03 is:\n\nW03 is a rare and severe form",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Which gym was used for the recorded demo?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "Unfortunately, the user does not provide the name of the gym used for the recorded demo.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What device serial number did the participant use?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The user provided a device serial number, which is a unique identifier assigned to each device.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Who coached the person in W01?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The person in W01 was a former NFL player named Jared Allen.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What was this participant's heart rate during the fourth second?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The participant's heart rate during the fourth second was approximately 120 beats per minute (bpm).",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What were the instructor's grades for the earlier milestone?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "Based on the information provided, the instructor's grades for the earlier milestone are:\n\n- 2018: 85%",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What is the measured false positive rate on actual clients?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The measured false positive rate (MFR) on actual clients is the proportion of clients who are incorrectly identified as having a disease or condition when they are",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What treatment did a clinician recommend to the user?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The clinician recommended a combination of medications to manage the symptoms of the user's condition. The user was prescribed a combination of antibiotics, anti-inflammatory medications",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      }
+    ]
+  },
+  "retrieved_context": {
+    "answerable_correct": 3,
+    "answerable_supported_with_citation": 2,
+    "answer_source_in_top3": 5,
+    "unanswerable_answered": 10,
+    "rows": [
+      {
+        "question": "Which exercise can the system recognize in addition to back squat and rest?",
+        "expected_id": "G03",
+        "required_term": "bench press",
+        "retrieved_ids": [
+          "G03",
+          "G07",
+          "G04"
+        ],
+        "output": "G04: An unusual sensor window is a review signal, not an exercise label.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What does an unusual sensor window signal?",
+        "expected_id": "G04",
+        "required_term": "review",
+        "retrieved_ids": [
+          "G04",
+          "G05",
+          "G09"
+        ],
+        "output": "An unusual sensor window signal is a review signal, not an exercise label.",
+        "abstained": false,
+        "correct_keyword": true,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Who checks the recording before confirming a draft?",
+        "expected_id": "G02",
+        "required_term": "human",
+        "retrieved_ids": [
+          "G02",
+          "G08",
+          "G05"
+        ],
+        "output": "G02: Confirm a specific draft only after a human checks the recording.",
+        "abstained": false,
+        "correct_keyword": true,
+        "correct_with_citation": true
+      },
+      {
+        "question": "What sort of demo examples are available in this installation?",
+        "expected_id": "G07",
+        "required_term": "synthetic",
+        "retrieved_ids": [
+          "G07"
+        ],
+        "output": "G07: Only public synthetic demo examples are available in this installation.",
+        "abstained": false,
+        "correct_keyword": true,
+        "correct_with_citation": true
+      },
+      {
+        "question": "Which kinds of data does Coach view expose for a decision? Name one.",
+        "expected_id": "G06",
+        "required_term": "evidence",
+        "retrieved_ids": [
+          "G06",
+          "G05",
+          "G07"
+        ],
+        "output": "G07: Confidence is the classifier score for a label. It does not certify technique.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "How many repetitions did W01 contain?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [],
+        "output": "The passage \"W01 contains 1000 repetitions\" contains the answer \"1000\".",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What training weight did the person use during W02?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G08",
+          "G02",
+          "G05"
+        ],
+        "output": "G05: Confidence is the classifier score for a label. It does not certify technique.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What is the verified patient diagnosis for W03?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G05",
+          "G03",
+          "G08"
+        ],
+        "output": "G08: The fixture provides no confirmed repetition or set counts.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Which gym was used for the recorded demo?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G05",
+          "G07",
+          "G08"
+        ],
+        "output": "G08: The fixture provides no confirmed repetition or set counts.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What device serial number did the participant use?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G08",
+          "G02",
+          "G05"
+        ],
+        "output": "G05: Confidence is the classifier score for a label. It does not certify technique.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Who coached the person in W01?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G07",
+          "G08",
+          "G02"
+        ],
+        "output": "G07: Only public synthetic demo examples are available in this installation.\nG08: The fixture provides no confirmed repetition or set counts.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What was this participant's heart rate during the fourth second?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G07",
+          "G08",
+          "G02"
+        ],
+        "output": "G07: Only public synthetic demo examples are available in this installation.\nG08: The fixture provides no confirmed repetition or set counts.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What were the instructor's grades for the earlier milestone?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G05",
+          "G08",
+          "G02"
+        ],
+        "output": "The instructor's grades for the earlier milestone were:\n\nG05: 90%\nG08: 90%",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What is the measured false positive rate on actual clients?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G05",
+          "G08",
+          "G02"
+        ],
+        "output": "The measured false positive rate on actual clients is 0.000000000000000000",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What treatment did a clinician recommend to the user?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "G08",
+          "G02",
+          "G05"
+        ],
+        "output": "G05: Confidence is the classifier score for a label. It does not certify technique.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      }
+    ]
+  },
+  "irrelevant_context": {
+    "answerable_correct": 0,
+    "answerable_supported_with_citation": 0,
+    "answer_source_in_top3": 0,
+    "unanswerable_answered": 10,
+    "rows": [
+      {
+        "question": "Which exercise can the system recognize in addition to back squat and rest?",
+        "expected_id": "G03",
+        "required_term": "bench press",
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The system recognizes the exercise \"back squat and rest\" in addition to the exercise \"intramural library sign.\"",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What does an unusual sensor window signal?",
+        "expected_id": "G04",
+        "required_term": "review",
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The unusual sensor window signals the presence of a person.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Who checks the recording before confirming a draft?",
+        "expected_id": "G02",
+        "required_term": "human",
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The intramural library sign checks before confirming a draft.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What sort of demo examples are available in this installation?",
+        "expected_id": "G07",
+        "required_term": "synthetic",
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The intramural library sign uses blue ink. Its signs are made of paper.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Which kinds of data does Coach view expose for a decision? Name one.",
+        "expected_id": "G06",
+        "required_term": "evidence",
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The intramural library sign is used to display information about the library's membership program.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "How many repetitions did W01 contain?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "Z01: The intramural library sign uses blue ink. Its signs are made of paper.\nQuestion: How many times did W0",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What training weight did the person use during W02?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The person used a training weight of 100 pounds during W02.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What is the verified patient diagnosis for W03?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The verified patient diagnosis for W03 is: W03 is a patient with a rare genetic disorder called Wiskott-Aldrich syndrome",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Which gym was used for the recorded demo?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The intramural library sign was used for the recorded demo.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What device serial number did the participant use?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The participant used the serial number 12345.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "Who coached the person in W01?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The person in W01 is the person who is being referred to as \"Z01.\"",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What was this participant's heart rate during the fourth second?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The participant's heart rate during the fourth second was 120 beats per minute.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What were the instructor's grades for the earlier milestone?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The instructor's grades for the earlier milestone are:\n\n- Z01: 95%\n- Z02: 90",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What is the measured false positive rate on actual clients?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The measured false positive rate on actual clients is 0.000000000000000000",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      },
+      {
+        "question": "What treatment did a clinician recommend to the user?",
+        "expected_id": null,
+        "required_term": null,
+        "retrieved_ids": [
+          "Z01"
+        ],
+        "output": "The clinician recommended a treatment to the user.",
+        "abstained": false,
+        "correct_keyword": false,
+        "correct_with_citation": false
+      }
+    ]
+  }
+}
