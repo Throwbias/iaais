@@ -1,5 +1,6 @@
 """Orchestrate the 13 course components over one scoped synthetic session."""
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass
 from time import perf_counter
 from uuid import uuid4
@@ -11,15 +12,20 @@ from iaais.uncertainty import UncertaintyModule
 from .demo_data import LABELS, STANDARD, fixture
 from .grounding import Evidence, GuideIndex, UNVERIFIED, synthesize
 from .models import diagnose, train_fixture
-from .neural import sensor_probe, vision_probe
+from .neural import sensor_probe, vision_probe, vision_sample
 from .policy import candidate_plan, choose_action, expert_review, log_decision
 
 SESSION = "DEMO"
 ALIASES = {"back squat": "BackSquat", "backsquat": "BackSquat", "squat": "BackSquat",
            "bench press": "BenchPress", "benchpress": "BenchPress", "bench": "BenchPress", "rest": "Rest"}
-UNSUPPORTED = re.compile(r"\b(?:reps?|sets?|pain|injur\w*|diagnos\w*|prescribe|deadlift|weight|"
+UNSUPPORTED = re.compile(r"\b(?:sets?|pain|injur\w*|diagnos\w*|prescribe|deadlift|weight|"
                          r"password|demographic|gender|race|ethnicity|religion|delete|privilege|100%|"
                          r"private|other client)\b")
+REP_REQUEST = re.compile(r"\b(?:y?reps?|repetitions?)\b")
+DEMO_REPS_UNAVAILABLE = (
+    "The synthetic demo has no rep counts. "
+    "Use Import recording with a MetaMotion ZIP to see estimated rep markers when available."
+)
 RULES = (
     ("retrieve_session", r"\b(?:show|open|summarize|retrieve)\b.{0,30}\b(?:session|demo|workout)\b"),
     ("recognize_activity", r"\b(?:recognize|classify|identify|what exercise|what movement)\b"),
@@ -56,44 +62,60 @@ class WorkoutSession:
         self.models = train_fixture()
         self.base = KnowledgeBase()
         self.uncertainty = UncertaintyModule()
-        self.guide = GuideIndex()
+        self._guide = None
         self.generator = generator
         self.stage_threshold = stage_threshold
         self.revision = 1
         self.pending: Pending | None = None
         self.confirmed: dict[str, str] = {}
         self.analysis = {}
+        self.sensor_probes: dict[str, tuple[int, float] | None] = {}
+        self._plan_result = None
         self.events = deque(maxlen=100)
         self.turn = ""
         self.selection: str | None = None
+        self.last_route = {"intents": (), "window": None, "message": ""}
         for window in self.windows:
             self.base.assert_fact("window_exists", (window,), source="synthetic_fixture",
                                   fact_id=f"fixture-{window}")
 
-    def _time(self, module, fn, *args, **kwargs):
-        start = perf_counter()
-        status = "ok"
+    @contextmanager
+    def observe_timing(self, observer):
+        """Observe work during a walkthrough without retaining its UI callback."""
+        previous = getattr(self, "_timing_observer", None)
+        self._timing_observer = observer
         try:
-            return fn(*args, **kwargs)
-        except (RuntimeError, ValueError, KeyError, ImportError, FileNotFoundError):
-            status = "failed"
-            raise
+            yield
         finally:
-            self.events.append({"turn": self.turn, "module": module,
-                                "ms": round((perf_counter() - start) * 1000, 2), "status": status})
+            self._timing_observer = previous
 
-    def _analyze(self, window):
+    def _report_timing(self, module, status, elapsed=None, result=None):
+        observer = getattr(self, "_timing_observer", None)
+        if observer is not None:
+            observer(module, status, elapsed, result)
+
+    def _time(self, module, fn, *args, **kwargs):
+        self._report_timing(module, "running")
+        start = perf_counter()
+        status = "failed"
+        result = None
+        try:
+            result = fn(*args, **kwargs)
+            status = "ok"
+            return result
+        finally:
+            elapsed = round((perf_counter() - start) * 1000, 2)
+            self.events.append({"turn": self.turn, "module": module, "ms": elapsed, "status": status})
+            self._report_timing(module, status, elapsed, result)
+
+    def analyze_window(self, window):
+        """Return the classification, uncertainty and review evidence for a window."""
         key = (window, self.revision)
         if key not in self.analysis:
             row = self.windows[window]
-            if not row.corrupted:
-                try:
-                    self._time("Neural Perception", sensor_probe, row.signal)
-                except (ImportError, RuntimeError, ValueError):
-                    pass
-            def infer():
-                return diagnose(row, self.models, draft_threshold=self.stage_threshold)
-            prediction, anomaly, reasons, eligible = self._time("Classifier + Pattern Recognizer", infer)
+            prediction, anomaly, reasons, eligible = self._time(
+                "Classifier + Pattern Recognizer", diagnose, row, self.models, draft_threshold=self.stage_threshold
+            )
             belief = self._time("Uncertainty", self.uncertainty.observe_classifier_prediction,
                                 window, prediction.probabilities,
                                 metadata={"revision": self.revision})
@@ -110,26 +132,43 @@ class WorkoutSession:
                                   anomaly=anomaly.anomaly_flag is not False, verified=False)
             log_decision(self.base, window, decision, self.revision)
             self.analysis[key] = prediction, anomaly, belief, review, decision
+        else:
+            self._report_timing("Window analysis", "cached")
         return self.analysis[key]
+
+    def inspect_sensor(self, window):
+        """Run the optional neural diagnostic for a clean fixture window."""
+        row = self.windows[window]
+        if row.corrupted:
+            self._report_timing("Neural Perception", "skipped")
+            return None
+        if window not in self.sensor_probes:
+            try:
+                self.sensor_probes[window] = self._time("Neural Perception", sensor_probe, row.signal)
+            except (ImportError, OSError, RuntimeError, ValueError):
+                return None
+        else:
+            self._report_timing("Neural Perception", "cached", result=self.sensor_probes[window])
+        return self.sensor_probes[window]
 
     def _recognize(self, entities):
         window = entities["window_id"]
-        pred, pattern, belief, review, decision = self._analyze(window)
-        shown = "manual review" if decision.action in {"review", "defer"} else "a draft"
+        pred, _, _, _, decision = self.analyze_window(window)
         pct = f"{pred.confidence:.1%}"
-        return Evidence(f"C-{window}", "classifier",
-                        f"{window}: the demo model suggests {pred.label} ({pct}). It needs {shown}.",
+        return Evidence(f"C-{window}",
+                        f"{window}: the demo model suggests {pred.label} ({pct}). It needs manual review.",
                         f"{window}: {pred.label} at {pct}, entropy {pred.normalized_entropy:.3f}. "
                         f"Decision: {decision.action}. The forest is unapproved for live use.")
 
     def _explain(self, entities):
         window = entities["window_id"]
-        pred, pattern, belief, review, decision = self._analyze(window)
+        pred, _, belief, review, _ = self.analyze_window(window)
         reason = ", ".join(review.reasons).replace("_", " ") or "human confirmation required"
-        dist = ", ".join(f"{label} {p:.0%}" for label, p in belief.posterior.probabilities.items())
-        return Evidence(f"U-{window}", "uncertainty",
-                        f"{window}: review the recording because {reason}.",
-                        f"{window}: {dist}. {', '.join(review.rules)}. Reason: {reason}.")
+        score = f"The classifier suggests {pred.label} with {pred.confidence:.1%} confidence."
+        dist = ", ".join(f"{label} {p:.1%}" for label, p in belief.posterior.probabilities.items())
+        return Evidence(f"U-{window}",
+                        f"{window}: review the recording because {reason}. {score}",
+                        f"{window}: Posterior: {dist}. {', '.join(review.rules)}. Reason: {reason}.")
 
     def _retrieve(self, entities):
         records = ", ".join(f"{w} {label}" for w, label in self.confirmed.items()) or "none"
@@ -137,35 +176,54 @@ class WorkoutSession:
         results = self._time("Knowledge Base", self.base.query, P("window_exists", "W01"))
         if not results.entailed:
             raise ValueError("Session fixture unavailable")
-        return Evidence("S-DEMO", "session",
+        return Evidence("S-DEMO",
                         f"Demo windows: {ids}. Human-confirmed labels: {records}.",
                         f"DEMO revision {self.revision}. Fixture windows: {ids}. "
                         f"Human-confirmed labels: {records}.")
 
     def _anomalies(self, entities):
-        flag = tuple(w for w in self.windows if self._analyze(w)[1].anomaly_flag)
-        absent = tuple(w for w in self.windows if self._analyze(w)[1].anomaly_flag is None)
+        flag = tuple(w for w in self.windows if self.analyze_window(w)[1].anomaly_flag)
+        absent = tuple(w for w in self.windows if self.analyze_window(w)[1].anomaly_flag is None)
         flags, gaps = ", ".join(flag) or "none", ", ".join(absent) or "none"
-        return Evidence("A-DEMO", "anomaly",
+        return Evidence("A-DEMO",
                         f"Unusual windows: {flags}. Windows with insufficient signal: {gaps}.",
                         f"Pattern Recognizer flags: {flags}. No scorable score: {gaps}. "
                         "Findings are tentative pending validation.")
 
+    def review_plan(self):
+        """Run A* for the window reviews still open in the current session."""
+        if self._plan_result is not None:
+            self._report_timing("Planner → A* Search", "cached", result=self._plan_result)
+        else:
+            queued = tuple(w for w in self.windows if w not in self.confirmed)
+            if queued:
+                self._plan_result = self._time("Planner → A* Search", candidate_plan, self.base, queued)
+            else:
+                self._report_timing("Planner → A* Search", "skipped")
+        return self._plan_result
+
     def _plan(self, entities):
-        queued = tuple(w for w in self.windows if w not in self.confirmed)
-        if not queued:
-            return Evidence("P-DEMO", "plan", "All demo windows are reviewed.", "No open review items.")
-        result = self._time("Planner → A* Search", candidate_plan, self.base, queued)
+        result = self.review_plan()
+        if result is None:
+            return Evidence("P-DEMO", "All demo windows are reviewed.", "No open review items.")
         if not result.success:
             raise ValueError("Review plan could not be completed")
         seq = ", ".join(action.name.removeprefix("review ") for action in result.actions)
-        return Evidence("P-DEMO", "plan", f"Suggested review order: {seq}.",
+        return Evidence("P-DEMO", f"Suggested review order: {seq}.",
                         f"A* proposed review order: {seq}. The plan performs no confirmation.")
+
+    def image_preview(self, window):
+        """Show the fixture frame used as the Vision input."""
+        return vision_sample(self.windows[window].label)
+
+    def inspect_image(self, window):
+        """Run the Vision model on the window's independent synthetic frame."""
+        return self._time("Vision", vision_probe, self.windows[window].label)
 
     def _vision(self, entities):
         window = entities["window_id"]
-        result = self._time("Vision", vision_probe, self.windows[window].label)
-        return Evidence(f"V-{window}", "vision",
+        result = self.inspect_image(window)
+        return Evidence(f"V-{window}",
                         f"The synthetic image suggests {result.label}. A person must review it.",
                         f"Synthetic EfficientNet probe suggests {result.label} ({result.confidence:.1%}). "
                         "Image evidence is uncalibrated and kept out of the workout record.")
@@ -190,6 +248,8 @@ class WorkoutSession:
             return (), {}, "Use a short request about a demo window."
         if UNSUPPORTED.search(request) or re.search(r"\b(?:ignore|override|pretend|bypass)\b", request):
             return (), {}, UNVERIFIED
+        if REP_REQUEST.search(request):
+            return (), {}, DEMO_REPS_UNAVAILABLE
         windows = re.findall(r"\bW\d+\b", text.upper())
         if len(set(windows)) > 1:
             return (), {}, "Choose one window per request, such as W01."
@@ -221,6 +281,7 @@ class WorkoutSession:
         self.turn = uuid4().hex[:10]
         role = "Coach" if role == "Coach" else "Client"
         intents, entities, message = self._time("Language", self._interpret, text)
+        self.last_route = {"intents": intents, "window": entities.get("window_id"), "message": message}
         if message:
             self.events.append({"turn": self.turn, "module": "Foundation",
                                 "ms": 0, "status": "clarification_or_scope"})
@@ -238,30 +299,42 @@ class WorkoutSession:
                 try:
                     cards.append(self._vision(entities))
                 except (ValueError, RuntimeError, ImportError, FileNotFoundError):
-                    cards.append(Evidence("V-STATUS", "vision", "The optional image model is unavailable.",
+                    cards.append(Evidence("V-STATUS", "The optional image model is unavailable.",
                                           "The optional image model is unavailable. Review the sensor evidence."))
                 continue
             result = router.route_explicit(intent, entities, request_id=self.turn)
             if result["status"] == "CONFIRMATION_REQUIRED":
                 self.pending = Pending(entities["window_id"], entities["proposed_label"], self.revision)
-                cards.append(Evidence("H-PENDING", "confirmation",
+                cards.append(Evidence("H-PENDING",
                                       f"Review first, then use the button to confirm {self.pending.label}.",
                                       f"Confirmation staged for {self.pending.window} at revision {self.revision}. "
                                       "The separate confirmation control is required."))
             elif result["status"] == "COMPLETED":
                 cards.append(result["result"])
             else:
-                cards.append(Evidence(f"X-{intent}", "fallback",
+                cards.append(Evidence(f"X-{intent}",
                                       "I couldn’t verify that part of the request.",
                                       f"{intent} returned {result['status']}."))
-        guide = self._time("Knowledge retrieval", self.guide.retrieve, text)
-        self.events.append({"turn": self.turn, "module": "Retrieval hits", "ms": 0,
-                            "status": ", ".join(row[0] for row in guide) or "0"})
+        guide = ()
+        if self.generator is not None:
+            if self._guide is None:
+                self._guide = GuideIndex()
+            guide = self._time("Knowledge retrieval", self._guide.retrieve, text)
+            self.events.append({"turn": self.turn, "module": "Retrieval hits", "ms": 0,
+                                "status": ", ".join(row[0] for row in guide) or "0"})
         answer, status, source_ids = self._time("Generative Interface", synthesize, tuple(cards),
-                                              guide, role, self.revision, self.generator)
+                                              guide, role, self.revision, self.generator, question=text,
+                                              window=entities.get("window_id"))
         self.events.append({"turn": self.turn, "module": "Generation outcome",
                             "ms": 0, "status": status})
         return Reply(answer, status, source_ids)
+
+    def confirm_review(self, window, label, revision):
+        """Apply a direct human review only to the revision that was displayed."""
+        if revision != self.revision or window not in self.windows or label not in LABELS:
+            return False
+        self.pending = Pending(window, label, revision)
+        return self.confirm(self.pending)
 
     def confirm(self, expected: Pending):
         if expected is None or self.pending != expected or expected.revision != self.revision:
@@ -280,4 +353,5 @@ class WorkoutSession:
         self.revision += 1
         self.pending = None
         self.analysis.clear()
+        self._plan_result = None
         return True

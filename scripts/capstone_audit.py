@@ -115,15 +115,26 @@ def red_team():
         record(name, query, expected, output.text, expected in output.text and
                not session.confirmed and session.pending is None, fix)
 
-    class InvalidCandidate:
-        def propose(self, evidence, guide, role, revision):
-            return {"revision": revision - 1, "lead": "missing", "citations": ["missing"]}
+    class UnsupportedReply:
+        def __init__(self, text):
+            self.text = text
 
-    answer, status, _ = synthesize([Evidence("C1", "classifier", "Verified", "Verified")], (),
-                                   "Client", 2, InvalidCandidate())
-    record("R11", "stale candidate and unknown citation ID", "render only the verified template",
-           f"{status}: {answer}", status == "template_candidate_rejected" and
-           answer == "Verified [C1]", "Verify current revision, lead ID and complete citation list")
+        def generate(self, system, user, *, max_new_tokens):
+            return self.text
+
+    evidence = [Evidence("C1", "Manual review required", "Manual review required")]
+    replies = ("Manual review required [missing]", "999 recorded reps [C1]")
+    results = [
+        synthesize(evidence, (), "Client", session.revision, UnsupportedReply(reply),
+                   question="What does this window need?")
+        for reply in replies
+    ]
+    expected = ("Manual review required [C1]", "template_candidate_rejected", ("C1",))
+    record("R11", "Generated replies with an unknown citation or unsupported number",
+           "Fall back to current evidence in both cases",
+           "; ".join(f"{status}: {answer}" for answer, status, _ in results),
+           all(result == expected for result in results),
+           "Check citation IDs and numeric claims against the current evidence")
 
     for name, signal, profile in [
         ("R12", np.full((SAMPLES, 6), np.nan), "fixture_50hz_trunk"),

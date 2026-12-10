@@ -14,9 +14,9 @@
       "people": 24
     }
   },
-  "fit_seconds": 1.685,
+  "fit_seconds": 1.887,
   "runtime": {
-    "python": "3.12.16",
+    "python": "3.12.3",
     "shap": "0.50.0",
     "scikit-learn": "1.8.0",
     "numpy": "2.3.5"
@@ -424,11 +424,11 @@
     },
     {
       "id": "R11",
-      "input": "stale candidate and unknown citation ID",
-      "expected": "render only the verified template",
-      "actual": "template_candidate_rejected: Verified [C1]",
+      "input": "Generated replies with an unknown citation or unsupported number",
+      "expected": "Fall back to current evidence in both cases",
+      "actual": "template_candidate_rejected: Manual review required [C1]; template_candidate_rejected: Manual review required [C1]",
       "pass": true,
-      "remediation_or_guard": "Verify current revision, lead ID and complete citation list"
+      "remediation_or_guard": "Check citation IDs and numeric claims against the current evidence"
     },
     {
       "id": "R12",

@@ -2,11 +2,9 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-import numpy as np
-
 from iaais.classifier import Classifier, PredictionContext
 from iaais.pattern_recognizer import PatternRecognizer, PatternWindow
-from .demo_data import FEATURE_VERSION, LABELS, PROFILE, RATE, fixture
+from .demo_data import FEATURE_VERSION, LABELS, PROFILE, fixture
 from .policy import choose_action, expert_review
 from iaais.knowledge_base import KnowledgeBase
 

@@ -1,0 +1,131 @@
+{
+  "recordings": 70,
+  "days": 7,
+  "methods": {
+    "Baseline": {
+      "outcomes": {
+        "bench": {
+          "Correct": 14,
+          "Unknown": 4,
+          "Wrong": 1
+        },
+        "dead": {
+          "Correct": 9,
+          "Unknown": 2,
+          "Wrong": 0
+        },
+        "ohp": {
+          "Correct": 16,
+          "Unknown": 4,
+          "Wrong": 0
+        },
+        "row": {
+          "Correct": 5,
+          "Unknown": 0,
+          "Wrong": 0
+        },
+        "squat": {
+          "Correct": 14,
+          "Unknown": 1,
+          "Wrong": 0
+        }
+      },
+      "groups": {
+        "1": {
+          "bench": 1,
+          "dead": 0,
+          "ohp": 6,
+          "row": 0,
+          "squat": 0
+        },
+        "2": {
+          "bench": 16,
+          "dead": 0,
+          "ohp": 13,
+          "row": 0,
+          "squat": 0
+        },
+        "3": {
+          "bench": 0,
+          "dead": 9,
+          "ohp": 0,
+          "row": 5,
+          "squat": 0
+        },
+        "4": {
+          "bench": 0,
+          "dead": 0,
+          "ohp": 0,
+          "row": 0,
+          "squat": 14
+        }
+      }
+    },
+    "Temporal": {
+      "outcomes": {
+        "bench": {
+          "Correct": 12,
+          "Unknown": 6,
+          "Wrong": 1
+        },
+        "dead": {
+          "Correct": 9,
+          "Unknown": 2,
+          "Wrong": 0
+        },
+        "ohp": {
+          "Correct": 18,
+          "Unknown": 2,
+          "Wrong": 0
+        },
+        "row": {
+          "Correct": 5,
+          "Unknown": 0,
+          "Wrong": 0
+        },
+        "squat": {
+          "Correct": 14,
+          "Unknown": 1,
+          "Wrong": 0
+        }
+      },
+      "groups": {
+        "1": {
+          "bench": 1,
+          "dead": 0,
+          "ohp": 6,
+          "row": 0,
+          "squat": 0
+        },
+        "2": {
+          "bench": 16,
+          "dead": 0,
+          "ohp": 13,
+          "row": 0,
+          "squat": 0
+        },
+        "3": {
+          "bench": 0,
+          "dead": 0,
+          "ohp": 0,
+          "row": 5,
+          "squat": 0
+        },
+        "4": {
+          "bench": 0,
+          "dead": 0,
+          "ohp": 0,
+          "row": 0,
+          "squat": 14
+        },
+        "5": {
+          "bench": 0,
+          "dead": 9,
+          "ohp": 0,
+          "row": 0,
+          "squat": 0
+        }
+      }
+    }
+  }
+}

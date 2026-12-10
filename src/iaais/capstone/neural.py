@@ -74,6 +74,11 @@ def _pose(label, seed):
     return image
 
 
+def vision_sample(label):
+    """Return the same synthetic frame used by the inference probe."""
+    return _pose(label, 997)
+
+
 @lru_cache(maxsize=1)
 def vision_encoder():
     import torch
@@ -105,7 +110,7 @@ def vision_probe(label):
 
     vision, transform, head = vision_encoder()
     with torch.inference_mode():
-        tensor = transform(_pose(label, 997)).unsqueeze(0)
+        tensor = transform(vision_sample(label)).unsqueeze(0)
         vector = vision.model.avgpool(vision.model.features(tensor)).flatten(1)
     probabilities = head.predict_proba(vector.numpy())[0]
     return review(dict(zip(head.classes_, map(float, probabilities))),

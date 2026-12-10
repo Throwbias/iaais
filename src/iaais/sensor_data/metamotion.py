@@ -14,6 +14,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 from zipfile import ZipFile
 
 import numpy as np
@@ -219,7 +220,7 @@ def _read_stream(name: str, content: bytes, kind: str, rate: float) -> MetaMotio
 
 
 def load_metamotion_zip(
-    path: str | Path, *, maximum_uncompressed_bytes: int = 100_000_000
+    path: str | Path | BinaryIO, *, maximum_uncompressed_bytes: int = 100_000_000
 ) -> MetaMotionArchive:
     """Inspect an archive and pair unambiguous accelerometer/gyroscope exports.
 

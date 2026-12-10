@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recording playback</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    font-family: system-ui, sans-serif;
+    color: #262b26;
+    color-scheme: light;
+    --paper: #fffcf7;
+    --accent: #35634e;
+    --sienna: #95613b;
+    --muted: #596359;
+    --border: #d8d2c3;
+  }
+  body { margin: 0; }
+  .player {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px;
+  }
+  .panels { display: grid; grid-template-columns: minmax(0, 2fr) minmax(135px, 1fr); gap: 10px; }
+  .panel {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px;
+    background: #faf6ee;
+  }
+  .panel-title { margin: 0; font-size: 14px; font-weight: 675; }
+  .chart {
+    position: relative;
+    overflow: hidden;
+    margin-top: 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    cursor: crosshair;
+  }
+  #traces { height: 132px; }
+  #playhead {
+    position: absolute;
+    inset: 0 auto;
+    width: 1px;
+    background: #334b3f;
+    pointer-events: none;
+  }
+  #playhead[data-at-peak="true"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--paper);
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 8px; }
+  .note, .legend, .readout { color: var(--muted); font-size: 12px; line-height: 1.35; }
+  .note { margin: 4px 0 0; }
+  .legend span:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; }
+  .key { display: inline-block; width: 12px; border-top: 2px solid var(--sienna); }
+  .key.rotation { border-color: var(--accent); }
+  .key.rep { border-top: 2px dashed #77796c; }
+  .sketch {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+  #pose {
+    height: 138px;
+    align-self: center;
+  }
+  canvas { display: block; width: 100%; }
+  .transport { padding: 10px 2px 0; }
+  .readout { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #clock, #rep-count { font-variant-numeric: tabular-nums; }
+  #clock { color: #262b26; white-space: nowrap; }
+  #rep-count { text-align: end; }
+  #seek {
+    --seek-progress: 0%;
+    display: block;
+    appearance: none;
+    width: 100%;
+    margin: 1px 0 5px;
+    padding: 0;
+    height: 25px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    cursor: pointer;
+  }
+  #seek::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent) var(--seek-progress), #ddd7c9 var(--seek-progress));
+  }
+  #seek::-moz-range-track { height: 4px; border-radius: 4px; background: #ddd7c9; }
+  #seek::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); }
+  #seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border: 1px solid var(--paper);
+    border-radius: 50%;
+    margin-top: -4.5px;
+    background: var(--accent);
+  }
+  #seek::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--paper);
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  button, select {
+    font: inherit;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: #faf6ee;
+    color: #262b26;
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-height: 36px;
+    transition: background-color .16s ease, border-color .16s ease;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled), select:hover { background: #efebdf; border-color: #9ba38d; }
+  button:disabled { opacity: .48; cursor: default; }
+  #play {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 82px;
+    gap: 6px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fffdf8;
+    font-weight: 720;
+  }
+  #play::before {
+    content: "";
+    width: 9px;
+    height: 10px;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .player[data-playing="true"] #play::before {
+    background: linear-gradient(90deg, currentColor 34%, transparent 34% 66%, currentColor 66%);
+    clip-path: none;
+  }
+  #play:hover:not(:disabled) { background: #294f3d; border-color: #294f3d; }
+  .speed { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 445px) {
+    .player { padding: 7px; }
+    .panels { grid-template-columns: 1fr; gap: 6px; }
+    .panel { padding: 6px 8px; }
+    .transport { padding-top: 8px; }
+    .sketch { grid-template: auto auto / 1fr 105px; align-content: center; column-gap: 10px; }
+    .sketch .panel-title { align-self: end; }
+    .sketch .note { grid-area: 2 / 1; }
+    #traces { height: 92px; }
+    #pose { grid-area: 1 / 2 / span 2; height: 72px; }
+    .controls { gap: 6px; }
+    button, select { min-height: 40px; padding-inline: 7px; }
+    #play { min-width: 65px; }
+    .speed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #speed { width: 52px; padding-inline: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<section class="player" aria-label="Recording playback" data-playing="false">
+  <div class="panels">
+    <div class="panel">
+      <h2 class="panel-title">Wrist motion</h2>
+      <div class="chart">
+        <canvas id="traces" role="img" aria-label="Timeline of wrist acceleration change and rotation speed, with estimated repetition markers."></canvas>
+        <div id="playhead" aria-hidden="true"></div>
+      </div>
+      <div class="legend">
+        <span><i class="key"></i> <span id="acceleration-label">Acceleration change</span></span>
+        <span><i class="key rotation"></i> <span id="rotation-label">Rotation speed</span></span>
+        <span id="marker-key" hidden><i class="key rep"></i> Rep markers</span>
+      </div>
+      <p class="note">Each trace uses its own scale.</p>
+    </div>
+    <div class="panel sketch">
+      <h2 class="panel-title" id="sketch-title">Motion pulse</h2>
+      <canvas id="pose" aria-hidden="true"></canvas>
+      <p class="note" id="sketch-note"></p>
+    </div>
+  </div>
+  <div class="transport">
+    <div class="readout">
+      <span id="clock"></span>
+      <span id="rep-count"></span>
+    </div>
+    <input type="range" id="seek" aria-label="Playback position in seconds" min="0" step="any" value="0">
+    <div class="controls">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="previous">Previous rep</button>
+      <button type="button" id="next">Next rep</button>
+      <label class="speed"><span class="speed-label">Speed</span>
+        <select id="speed">
+          <option value=".5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</section>
+<script id="playback-data" type="application/json">__PLAYBACK_DATA__</script>
+<script>
+"use strict";
+
+const data = JSON.parse(document.getElementById("playback-data").textContent);
+const duration = data.duration;
+const peaks = data.peaks;
+const colors = { acceleration: "#95613b", rotation: "#35634e" };
+const player = document.querySelector(".player");
+const seek = document.getElementById("seek");
+const play = document.getElementById("play");
+const previous = document.getElementById("previous");
+const next = document.getElementById("next");
+const speed = document.getElementById("speed");
+const clock = document.getElementById("clock");
+const repCount = document.getElementById("rep-count");
+const playhead = document.getElementById("playhead");
+const traces = document.getElementById("traces");
+const pose = document.getElementById("pose");
+
+let position = 0;
+let playing = false;
+let frame = null;
+let lastFrame = null;
+let clipEnd = null;
+
+const exercisePoses = {
+  squat: {
+    rest: [[116, 27], [116, 49], [121, 95], [115, 124], [116, 147], [130, 77], [142, 50]],
+    peak: [[97, 46], [104, 66], [135, 114], [103, 119], [116, 147], [125, 87], [128, 61]],
+    bar: [124, 50, 115, 69],
+  },
+  deadlift: {
+    rest: [[116, 29], [116, 51], [119, 95], [115, 124], [116, 147], [114, 75], [113, 101]],
+    peak: [[83, 59], [95, 78], [139, 106], [114, 124], [116, 147], [95, 104], [100, 130]],
+    bar: [113, 101, 100, 130],
+  },
+  "bench press": {
+    rest: [[61, 102], [88, 103], [130, 107], [159, 117], [166, 147], [87, 77], [88, 50]],
+    peak: [[61, 102], [88, 103], [130, 107], [159, 117], [166, 147], [105, 103], [105, 80]],
+    bench: true,
+    bar: [88, 50, 105, 80],
+  },
+  row: {
+    rest: [[70, 57], [88, 72], [141, 103], [119, 124], [123, 147], [84, 99], [82, 125]],
+    peak: [[70, 57], [88, 72], [141, 103], [119, 124], [123, 147], [117, 70], [112, 96]],
+    bar: [82, 125, 112, 96],
+  },
+  "overhead press": {
+    rest: [[115, 53], [115, 76], [115, 102], [115, 125], [115, 147], [129, 96], [131, 72]],
+    peak: [[115, 53], [115, 76], [115, 102], [115, 125], [115, 147], [120, 49], [117, 24]],
+    bar: [131, 72, 117, 24],
+  }
+};
+
+const exercise = Object.hasOwn(exercisePoses, data.exercise) && peaks.length ? exercisePoses[data.exercise] : null;
+if (exercise) {
+  const name = data.exercise.charAt(0).toUpperCase() + data.exercise.slice(1);
+  document.getElementById("sketch-title").textContent = name + " sketch";
+}
+document.getElementById("sketch-note").textContent = exercise
+  ? "Illustration timed to estimated rep peaks."
+  : "Pulse follows changes in the wrist signal.";
+document.getElementById("marker-key").hidden = !peaks.length;
+if (data.acceleration_unit) {
+  document.getElementById("acceleration-label").textContent += " (" + data.acceleration_unit + ")";
+}
+if (data.rotation_unit) {
+  document.getElementById("rotation-label").textContent += " (" + data.rotation_unit + ")";
+}
+previous.hidden = !peaks.length;
+next.hidden = !peaks.length;
+
+function layer(canvas) {
+  const { width, height } = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  const pixelWidth = Math.round(width * scale);
+  const pixelHeight = Math.round(height * scale);
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return { ctx, width, height };
+}
+
+function amplitude(points) {
+  return Math.max(1e-9, ...points.filter(Boolean).map(point => Math.abs(point[1] ?? 0)));
+}
+
+const maxAcceleration = amplitude(data.acceleration);
+const maxRotation = amplitude(data.rotation);
+
+function drawTraces() {
+  const { ctx, width, height } = layer(traces);
+  ctx.fillStyle = "#f8f0e5";
+  ctx.fillRect(0, 0, width, height / 2 - 2);
+  ctx.fillStyle = "#eef2e9";
+  ctx.fillRect(0, height / 2 + 2, width, height / 2 - 2);
+
+  for (let i = 1; i < 8; i++) {
+    const x = width * i / 8;
+    line(ctx, [[x, 0], [x, height]], "#746f6017", 1);
+  }
+  for (const y of [height / 4, height / 2, height * .75]) {
+    line(ctx, [[0, y], [width, y]], "#746f601c", 1);
+  }
+  ctx.setLineDash([4, 4]);
+  for (const peak of peaks) {
+    const x = peak / duration * width;
+    line(ctx, [[x, 0], [x, height]], "#77796c9e", 1);
+  }
+  ctx.setLineDash([]);
+  for (const peak of peaks) {
+    circle(ctx, peak / duration * width, height / 2, 2, "#77796c");
+  }
+
+  const lane = height / 2;
+  for (const [points, max, middle, heightScale, color] of [
+    [data.acceleration, maxAcceleration, lane / 2, lane * 0.41, colors.acceleration],
+    [data.rotation, maxRotation, height - 5, lane * 0.83, colors.rotation],
+  ]) {
+    ctx.beginPath();
+    let connected = false;
+    for (const point of points) {
+      if (!point || point[1] === null) {
+        connected = false;
+        continue;
+      }
+      const [time, value] = point;
+      const x = time / duration * width;
+      const y = middle - value / max * heightScale;
+      if (connected) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      connected = true;
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+  }
+}
+
+function line(ctx, points, color, width) {
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+function circle(ctx, x, y, radius, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function upperBound(points, time, readTime) {
+  let low = 0;
+  let high = points.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (readTime(points[middle]) <= time) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+function pulseStrength(points, time, max) {
+  const nextIndex = upperBound(points, time, point => point[0]);
+  const before = points[nextIndex - 1];
+  const after = points[nextIndex];
+  if (!before || before[1] === null) return 0;
+  if (!after || after[1] === null || before[0] === after[0]) {
+    return time - before[0] < .2 ? Math.abs(before[1]) / max : 0;
+  }
+  const mix = (time - before[0]) / (after[0] - before[0]);
+  return Math.abs(before[1] + (after[1] - before[1]) * mix) / max;
+}
+
+function exercisePhase(repIndex) {
+  const chooseEarlier = repIndex && (repIndex === peaks.length
+    || position - peaks[repIndex - 1] <= peaks[repIndex] - position);
+  const index = chooseEarlier ? repIndex - 1 : repIndex;
+  const peak = peaks[index];
+  const neighbor = position < peak ? peaks[index - 1] : peaks[index + 1];
+  const boundary = neighbor === undefined ? (position < peak ? 0 : duration) : (neighbor + peak) / 2;
+  const blend = Math.max(0, 1 - Math.abs(position - peak) / Math.max(.01, Math.abs(boundary - peak)));
+  return (1 - Math.cos(Math.PI * blend)) / 2;
+}
+
+function drawSketch(repIndex) {
+  const { ctx, width, height } = layer(pose);
+  const scale = Math.min(width / 220, height / 158);
+  ctx.translate((width - 220 * scale) / 2, (height - 158 * scale) / 2);
+  ctx.scale(scale, scale);
+
+  if (!exercise) {
+    const accel = pulseStrength(data.acceleration, position, maxAcceleration);
+    const rotation = pulseStrength(data.rotation, position, maxRotation);
+    circle(ctx, 110, 79, 27 + 39 * rotation, "#35634e21");
+    circle(ctx, 110, 79, 19 + 31 * accel, "#95613b43");
+    circle(ctx, 110, 79, 7 + 15 * Math.max(rotation, accel), colors.acceleration);
+    return;
+  }
+
+  const phase = exercisePhase(repIndex);
+  const [head, shoulder, hip, knee, foot, elbow, hand] = exercise.rest.map(([x, y], index) => [
+    x + (exercise.peak[index][0] - x) * phase,
+    y + (exercise.peak[index][1] - y) * phase,
+  ]);
+  const [barX, barY, peakX, peakY] = exercise.bar;
+  const bar = [barX + (peakX - barX) * phase, barY + (peakY - barY) * phase];
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  line(ctx, [[53, 152], [178, 152]], "#a4a695", 2);
+  if (exercise.bench) {
+    line(ctx, [[52, 113], [141, 113]], "#9b8c72", 6);
+    line(ctx, [[75, 115], [75, 149]], "#9b8c72", 4);
+    line(ctx, [[128, 115], [128, 149]], "#9b8c72", 4);
+  }
+  line(ctx, [head, shoulder, hip, knee, foot, [foot[0] - 12, foot[1]]], "#3d5548", 6);
+  line(ctx, [shoulder, elbow, hand], "#526f5b", 5);
+  circle(ctx, ...head, 10, "#3d5548");
+  circle(ctx, ...hip, 3.5, "#526f5b");
+  circle(ctx, ...knee, 3.5, "#526f5b");
+  line(ctx, [[bar[0] - 16, bar[1]], [bar[0] + 16, bar[1]]], colors.rotation, 3);
+  circle(ctx, bar[0] - 13, bar[1], 5, colors.rotation);
+  circle(ctx, bar[0] + 13, bar[1], 5, colors.rotation);
+}
+
+function seekTo(time) {
+  position = Math.min(duration, Math.max(0, time));
+  const repIndex = upperBound(peaks, position, peak => peak);
+  seek.value = position;
+  seek.setAttribute("aria-valuetext", position.toFixed(1) + " seconds");
+  const progress = (100 * position / duration) + "%";
+  playhead.style.left = "calc(" + progress + " - 1px)";
+  seek.style.setProperty("--seek-progress", progress);
+  const distanceToPeak = Math.min(
+    position - (peaks[repIndex - 1] ?? -Infinity),
+    (peaks[repIndex] ?? Infinity) - position,
+  );
+  playhead.dataset.atPeak = String(distanceToPeak < .04);
+  clock.textContent = position.toFixed(1) + " / " + duration.toFixed(1) + " s";
+  repCount.textContent = peaks.length
+    ? repIndex + " of " + peaks.length + " estimated reps"
+    : "No regular rep markers found";
+  previous.disabled = !peaks.some(peak => peak < position - .005);
+  next.disabled = !peaks.some(peak => peak > position + .005);
+  drawSketch(repIndex);
+}
+
+function pause() {
+  playing = false;
+  player.dataset.playing = "false";
+  play.textContent = "Play";
+  lastFrame = null;
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+}
+
+function tick(now) {
+  const end = clipEnd ?? duration;
+  if (lastFrame !== null) {
+    seekTo(Math.min(end, position + (now - lastFrame) / 1000 * Number(speed.value)));
+  }
+  lastFrame = now;
+  if (position >= end) {
+    clipEnd = null;
+    pause();
+  } else {
+    frame = requestAnimationFrame(tick);
+  }
+}
+
+function startPlayback() {
+  playing = true;
+  player.dataset.playing = "true";
+  play.textContent = "Pause";
+  frame = requestAnimationFrame(tick);
+}
+
+play.addEventListener("click", () => {
+  if (playing) { pause(); return; }
+  if (position >= duration) seekTo(0);
+  startPlayback();
+});
+seek.addEventListener("input", () => {
+  if (playing) pause();
+  clipEnd = null;
+  seekTo(Number(seek.value));
+});
+traces.addEventListener("click", event => {
+  if (playing) pause();
+  clipEnd = null;
+  const { left, width } = traces.getBoundingClientRect();
+  seekTo((event.clientX - left) / width * duration);
+});
+previous.addEventListener("click", () => {
+  const index = upperBound(peaks, position - .005, peak => peak) - 1;
+  if (index >= 0) {
+    clipEnd = null;
+    seekTo(peaks[index]);
+  }
+});
+next.addEventListener("click", () => {
+  const index = upperBound(peaks, position + .005, peak => peak);
+  if (index < peaks.length) {
+    clipEnd = null;
+    seekTo(peaks[index]);
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && playing) pause();
+});
+seek.max = duration;
+new ResizeObserver(() => { drawTraces(); seekTo(position); }).observe(document.querySelector(".panels"));
+drawTraces();
+const requestedSeek = data.seek;
+seekTo(Number.isFinite(requestedSeek?.time) ? requestedSeek.time : 0);
+if (requestedSeek?.play === true && position < duration) {
+  if (Number.isFinite(requestedSeek.end) && requestedSeek.end > position) {
+    clipEnd = Math.min(requestedSeek.end, duration);
+  }
+  startPlayback();
+}
+</script>
+</body>
+</html>

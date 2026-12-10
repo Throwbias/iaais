@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorded movement</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    font-family: system-ui, sans-serif;
+    color: #292d25;
+    color-scheme: light;
+    --ink: #292d25;
+    --paper: #fffcf7;
+    --forest: #35634e;
+    --edge: #ddd6c8;
+  }
+  body { margin: 0; }
+  .trace {
+    display: grid;
+    gap: 8px;
+    padding: 10px 13px;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .trace-head, .transport {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.3;
+    font-weight: 680;
+  }
+  #clock {
+    color: #5c6256;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 99px;
+    background: #f8f5ec;
+    border-radius: 5px;
+  }
+  button {
+    min-width: 64px;
+    min-height: 32px;
+    border: 1px solid #c2cec1;
+    border-radius: 6px;
+    padding: 4px 9px;
+    background: #e8eee4;
+    color: #234634;
+    font: 650 12px system-ui, sans-serif;
+    cursor: pointer;
+  }
+  button:hover:enabled { background: #dbe7d8; }
+  button:disabled { cursor: default; opacity: .65; }
+  :focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+  input {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--forest);
+  }
+  @media (max-width: 340px) {
+    .trace { padding-inline: 9px; }
+    canvas { height: 92px; }
+  }
+</style>
+</head>
+<body>
+<section class="trace" aria-labelledby="trace-title">
+  <div class="trace-head">
+    <h2 id="trace-title">Recorded movement</h2>
+    <span id="clock">0.0 s</span>
+  </div>
+  <canvas id="wave" role="img" aria-label="Accelerometer trace for the selected recording"></canvas>
+  <div class="transport">
+    <button type="button" id="play">Play</button>
+    <input type="range" id="seek" min="0" step="0.02" value="0" aria-label="Position in recording">
+  </div>
+</section>
+<script id="signal-data" type="application/json">__SIGNAL_DATA__</script>
+<script>
+  const { seconds, values } = JSON.parse(document.querySelector('#signal-data').textContent);
+  const first = seconds[0] ?? 0;
+  const duration = Math.max(0, (seconds.at(-1) ?? 0) - first);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min;
+  const canvas = document.querySelector('#wave');
+  const ctx = canvas.getContext('2d');
+  const clock = document.querySelector('#clock');
+  const play = document.querySelector('#play');
+  const seek = document.querySelector('#seek');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let position = 0;
+  let frame = null;
+  let lastTime = null;
+
+  function draw() {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (width < 20 || height < 20) return;
+    const scale = devicePixelRatio || 1;
+    const pixelWidth = Math.round(width * scale);
+    const pixelHeight = Math.round(height * scale);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    if (!duration || !Number.isFinite(span) || seconds.length !== values.length) return;
+
+    const pad = 9;
+    const plotWidth = width - 2 * pad;
+    const plotHeight = height - 2 * pad;
+    const x = (time) => pad + ((time - first) / duration) * plotWidth;
+    const y = (value) => height - pad - (span ? (value - min) / span : .5) * plotHeight;
+    const cursor = x(first + position);
+
+    ctx.strokeStyle = '#e5ded0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let index = 0; index <= 4; index++) {
+      const column = pad + (index / 4) * plotWidth;
+      ctx.moveTo(column, pad);
+      ctx.lineTo(column, height - pad);
+    }
+    for (let index = 0; index <= 2; index++) {
+      const row = pad + (index / 2) * plotHeight;
+      ctx.moveTo(pad, row);
+      ctx.lineTo(width - pad, row);
+    }
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x(seconds[0]), y(values[0]));
+    for (let index = 1; index < seconds.length; index++) {
+      ctx.lineTo(x(seconds[index]), y(values[index]));
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#9aa79a';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.save();
+    ctx.clip(new Path2D(`M 0 0 H ${cursor} V ${height} H 0 Z`));
+    ctx.strokeStyle = '#35634e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    let index = seconds.findIndex((time) => time >= first + position);
+    if (index < 0) index = seconds.length - 1;
+    const before = Math.max(0, index - 1);
+    const interval = seconds[index] - seconds[before];
+    const portion = interval ? (first + position - seconds[before]) / interval : 0;
+    const value = values[before] + portion * (values[index] - values[before]);
+    ctx.strokeStyle = '#95613b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cursor, pad);
+    ctx.lineTo(cursor, height - pad);
+    ctx.stroke();
+    ctx.fillStyle = '#95613b';
+    ctx.beginPath();
+    ctx.arc(cursor, y(value), 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function move(time) {
+    position = Math.max(0, Math.min(time, duration));
+    seek.value = position;
+    seek.setAttribute('aria-valuetext', `${position.toFixed(1)} seconds`);
+    clock.textContent = `${position.toFixed(1)} / ${duration.toFixed(1)} s`;
+    draw();
+  }
+
+  function stop() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    lastTime = null;
+    play.textContent = position >= duration ? 'Replay' : 'Play';
+  }
+
+  function tick(time) {
+    if (lastTime !== null) move(position + (time - lastTime) / 1000);
+    lastTime = time;
+    if (position >= duration) stop();
+    else frame = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (position >= duration) move(0);
+    play.textContent = 'Pause';
+    frame = requestAnimationFrame(tick);
+  }
+
+  play.addEventListener('click', () => frame === null ? start() : stop());
+  seek.addEventListener('input', () => {
+    const newPosition = Number(seek.value);
+    move(newPosition);
+    stop();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+  });
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) stop();
+  });
+  new ResizeObserver(draw).observe(canvas);
+  seek.max = duration;
+  const canPlay = duration > 0 && Number.isFinite(span) && seconds.length === values.length;
+  play.disabled = seek.disabled = !canPlay;
+  move(0);
+  if (canPlay && !reduced.matches && !document.hidden) start();
+</script>
+</body>
+</html>

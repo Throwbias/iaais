@@ -31,7 +31,6 @@ def expert_review(kb: KnowledgeBase, window: str, *, safety=(), quality=(), elig
 class Decision:
     action: str
     utilities: dict[str, float]
-    score: float
 
 
 def candidate_plan(kb: KnowledgeBase, windows):
@@ -49,14 +48,14 @@ def choose_action(review: Review, *, confidence: float, anomaly: bool, verified:
     """Sandbox staging is hypothetical. Live proposals require deployment verification."""
     utilities = {"defer": -3.0}
     if review.disposition == "blocked":
-        return Decision("defer", utilities, -3.0)
+        return Decision("defer", utilities)
     utilities["ask"] = -0.8
     utilities["review"] = 0.65
     if review.disposition == "proposed" and not anomaly and (verified or sandbox):
         action = "stage_in_simulation" if sandbox and not verified else "stage_draft"
         utilities[action] = 8 * confidence - 12 * (1 - confidence) - .1
     selected = max(utilities, key=utilities.__getitem__)
-    return Decision(selected, utilities, utilities[selected])
+    return Decision(selected, utilities)
 
 
 def log_decision(kb, window, result, revision):

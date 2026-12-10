@@ -23,7 +23,7 @@ from .models import (
     EvidenceRecord,
     ProbabilityDistribution,
 )
-from .particle_filter import ParticleFilter, ParticleFilterReport
+from .particle_filter import ParticleFilter
 
 
 class KnowledgeImportStatus(str, Enum):
