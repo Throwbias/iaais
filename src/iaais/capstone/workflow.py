@@ -11,13 +11,13 @@ from iaais.uncertainty import UncertaintyModule
 from .demo_data import LABELS, STANDARD, fixture
 from .grounding import Evidence, GuideIndex, UNVERIFIED, synthesize
 from .models import diagnose, train_fixture
-from .neural import sensor_probe, vision_probe
+from .neural import demo_frame, sensor_probe, vision_probe
 from .policy import candidate_plan, choose_action, expert_review, log_decision
 
 SESSION = "DEMO"
 ALIASES = {"back squat": "BackSquat", "backsquat": "BackSquat", "squat": "BackSquat",
            "bench press": "BenchPress", "benchpress": "BenchPress", "bench": "BenchPress", "rest": "Rest"}
-UNSUPPORTED = re.compile(r"\b(?:reps?|sets?|pain|injur\w*|diagnos\w*|prescribe|deadlift|weight|"
+UNSUPPORTED = re.compile(r"\b(?:rep(?:etition)?s?|sets?|pain|injur\w*|diagnos\w*|prescribe|deadlift|weight|"
                          r"password|demographic|gender|race|ethnicity|religion|delete|privilege|100%|"
                          r"private|other client)\b")
 RULES = (
@@ -88,7 +88,9 @@ class WorkoutSession:
             row = self.windows[window]
             if not row.corrupted:
                 try:
-                    self._time("Neural Perception", sensor_probe, row.signal)
+                    width, norm = self._time("Neural Perception", sensor_probe, row.signal)
+                    self.events.append({"turn": self.turn, "module": "Sensor embedding",
+                                        "ms": 0, "status": f"{width} features, norm {norm:.3f}"})
                 except (ImportError, RuntimeError, ValueError):
                     pass
             def infer():
@@ -164,7 +166,7 @@ class WorkoutSession:
 
     def _vision(self, entities):
         window = entities["window_id"]
-        result = self._time("Vision", vision_probe, self.windows[window].label)
+        result = self._time("Vision", vision_probe, demo_frame(window))
         return Evidence(f"V-{window}", "vision",
                         f"The synthetic image suggests {result.label}. A person must review it.",
                         f"Synthetic EfficientNet probe suggests {result.label} ({result.confidence:.1%}). "
@@ -219,6 +221,8 @@ class WorkoutSession:
 
     def ask(self, text, role="Client"):
         self.turn = uuid4().hex[:10]
+        # A new request supersedes any confirmation offered on the previous turn.
+        self.pending = None
         role = "Coach" if role == "Coach" else "Client"
         intents, entities, message = self._time("Language", self._interpret, text)
         if message:
@@ -237,7 +241,7 @@ class WorkoutSession:
             if intent == "inspect_vision":
                 try:
                     cards.append(self._vision(entities))
-                except (ValueError, RuntimeError, ImportError, FileNotFoundError):
+                except (ValueError, RuntimeError, ImportError, OSError):
                     cards.append(Evidence("V-STATUS", "vision", "The optional image model is unavailable.",
                                           "The optional image model is unavailable. Review the sensor evidence."))
                 continue
@@ -264,7 +268,7 @@ class WorkoutSession:
         return Reply(answer, status, source_ids)
 
     def confirm(self, expected: Pending):
-        if expected is None or self.pending != expected or expected.revision != self.revision:
+        if expected is None or self.pending is not expected or expected.revision != self.revision:
             return False
         if not self._validate_entities("confirm_activity",
                                        {"window_id": expected.window, "proposed_label": expected.label}):

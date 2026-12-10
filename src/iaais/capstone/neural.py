@@ -99,13 +99,19 @@ def vision_encoder():
     return vision, transform, head
 
 
-def vision_probe(label):
+def demo_frame(window):
+    """Independent toy images assigned to demo windows at fixture design time."""
+    poses = {"W01": "BackSquat", "W02": "BenchPress", "W03": "Rest"}
+    return _pose(poses[window], 997)
+
+
+def vision_probe(image):
     import torch
     from iaais.vision import review
 
     vision, transform, head = vision_encoder()
     with torch.inference_mode():
-        tensor = transform(_pose(label, 997)).unsqueeze(0)
+        tensor = transform(image).unsqueeze(0)
         vector = vision.model.avgpool(vision.model.features(tensor)).flatten(1)
     probabilities = head.predict_proba(vector.numpy())[0]
     return review(dict(zip(head.classes_, map(float, probabilities))),
