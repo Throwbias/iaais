@@ -1,35 +1,27 @@
 # Intelligent Adaptive AI System — IAAIS
 
-IAAIS is a CSC5350 course project exploring an intelligent adaptive AI system. The current concept may use wearable gyroscope and accelerometer data to recognize exercises, estimate repetitions, log workouts, and support user review.
+IAAIS is a CSC5350 workout-review demonstrator. It classifies four-second
+synthetic wearable windows as back squat, bench press, or rest. A coach or
+client can inspect uncertainty, request a review plan and confirm or correct
+a label. Repetition counts and real-client validation remain future work.
 
-## Planned capabilities
+## Run the course demo
 
-- Symbolic reasoning and knowledge representation
-- Search and planning methods
-- Probabilistic reasoning over uncertain sensor and classifier evidence
-- Machine learning for sensor-based exercise recognition
-- Natural language processing for workout interaction and review
-- Generative AI features for adaptive assistance
-- A Streamlit interface for demonstrations and user review
+Use Python 3.12 in a virtual environment.
 
-## CSC5350 capstone release
+    python -m pip install -r requirements-capstone.txt
+    python -m streamlit run app.py
 
-The [v1.0 course demo](docs/capstone/README.md) brings the thirteen modules
-together in a local Streamlit workout review and diagnostics app. Its
-[System Card](docs/capstone/SYSTEM_CARD.md) documents the synthetic data, measured
-disparities, and operating limits. The module notes below describe the earlier
-implementation as it was developed.
+Run **Classify W01 and explain uncertainty and plan review for DEMO**, then open
+**System monitor**. The [capstone guide](docs/capstone/README.md) covers the
+optional neural models and audit scripts. The [System Card](docs/capstone/SYSTEM_CARD.md)
+reports measured subgroup disparities and limitations.
 
 ## Implementation notes by chapter
 
-The repository began as an environment scaffold. The implemented course
-components currently reach Chapter 7: the Chapter 2 Search Engine in
-`src/iaais/search_engine/`, the Chapter 3 Knowledge Base in
-`src/iaais/knowledge_base/`, the Chapter 4 Planner in
-`src/iaais/planner/`, the Chapter 5 Uncertainty Module in
-`src/iaais/uncertainty/`, and the Chapter 6 Classifier in
-`src/iaais/classifier/`, and the Chapter 7 Pattern Recognizer in
-`src/iaais/pattern_recognizer/`.
+The following notes describe the development of the search, reasoning, and
+sensor modules. The [integration report](docs/capstone/INTEGRATION.md)
+describes the complete thirteen-component course application.
 
 The Search Engine exposes a uniform problem interface:
 
